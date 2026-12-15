@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Morchid Travel CRM</title>
+<style>
+  :root{
+    --ink:#1b2430; --ink-dim:#6b7684; --border:#dfe3e8;
+    --surface:#ffffff; --surface-2:#f6f8fa; --accent:#2563eb; --danger:#dc2626;
+  }
+  *{box-sizing:border-box;}
+  body{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--surface-2); color:var(--ink); }
+  .wrap{ max-width:1100px; margin:0 auto; padding:24px; }
+  h1{ font-size:20px; margin:0 0 4px; }
+  .sub{ color:var(--ink-dim); font-size:13px; margin-bottom:20px; }
+  .card{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; margin-bottom:16px; }
+  label{ display:block; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-dim); margin:12px 0 4px; }
+  input,select{ width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:14px; background:var(--surface); color:var(--ink); }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:0 16px; }
+  .row{ display:flex; gap:8px; align-items:center; margin-top:10px; }
+  button{ cursor:pointer; border:none; border-radius:6px; padding:9px 16px; font-size:14px; font-weight:600; }
+  .btn-primary{ background:var(--accent); color:#fff; }
+  .btn-secondary{ background:var(--surface-2); color:var(--ink); border:1px solid var(--border); }
+  .btn-danger{ background:#fee2e2; color:var(--danger); }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th,td{ text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+  th{ color:var(--ink-dim); font-weight:600; font-size:11px; text-transform:uppercase; }
+  tr:hover td{ background:var(--surface-2); cursor:pointer; }
+  .pill{ display:inline-block; padding:2px 8px; border-radius:999px; background:var(--surface-2); font-size:11px; color:var(--ink-dim); }
+  .doc-box{ border:1px dashed var(--border); border-radius:8px; padding:12px; text-align:center; font-size:12px; color:var(--ink-dim); }
+  .doc-box.has-file{ border-style:solid; color:var(--ink); }
+  .doc-box a{ color:var(--accent); }
+  .topbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .search{ max-width:280px; }
+  .hidden{ display:none !important; }
+  .err{ color:var(--danger); font-size:13px; margin-top:8px; }
+  .section-title{ font-size:13px; font-weight:700; margin:20px 0 4px; color:var(--ink); }
+  .fade{ color:var(--ink-dim); font-size:12px; }
+  #loginScreen{ max-width:360px; margin:80px auto; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="wrap">
+  <div class="card">
+    <h1>Morchid Travel CRM</h1>
+    <div class="sub">Sign in to continue</div>
+    <label>Password</label>
+    <input type="password" id="loginPassword" />
+    <div class="row"><button class="btn-primary" onclick="doLogin()">Sign in</button></div>
+    <div class="err hidden" id="loginError">Wrong password.</div>
+  </div>
+</div>
+
+<div id="app" class="wrap hidden">
+  <div class="topbar">
+    <div>
+      <h1>Morchid Travel CRM</h1>
+      <div class="sub">Clients, synced live to Google Sheets &amp; Drive</div>
+    </div>
+    <button class="btn-secondary" onclick="doLogout()">Sign out</button>
+  </div>
+
+  <div class="card">
+    <div class="topbar">
+      <input class="search" id="searchBox" placeholder="Search name, plate, phone…" oninput="renderList()" />
+      <button class="btn-primary" onclick="openForm(null)">+ Add client</button>
+    </div>
+    <table>
+      <thead><tr><th>Name</th><th>Vehicle</th><th>Plate</th><th>Route</th><th>Stage</th><th>Phone</th></tr></thead>
+      <tbody id="clientTableBody"></tbody>
+    </table>
+    <div id="emptyState" class="fade hidden" style="padding:20px 0;">No clients yet — add one above, or they'll appear here once synced from Sheets.</div>
+  </div>
+</div>
+
+<div id="formScreen" class="wrap hidden">
+  <div class="topbar">
+    <h1 id="formTitle">New client</h1>
+    <button class="btn-secondary" onclick="closeForm()">← Back to list</button>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Identity</div>
+    <div class="grid">
+      <div><label>First name</label><input id="f_first" /></div>
+      <div><label>Last name</label><input id="f_last" /></div>
+      <div><label>Nationality</label><input id="f_nat" /></div>
+      <div><label>Date of birth</label><input id="f_dob" type="date" /></div>
+      <div><label>Passport number</label><input id="f_passport" /></div>
+      <div><label>Passport expiry</label><input id="f_passportExp" type="date" /></div>
+      <div><label>Phone</label><input id="f_phone" /></div>
+      <div><label>Email</label><input id="f_email" /></div>
+      <div><label>Email (alt)</label><input id="f_email2" /></div>
+    </div>
+
+    <div class="section-title">Vehicle</div>
+    <div class="grid">
+      <div><label>Vehicle (free text)</label><input id="f_vehicle" /></div>
+      <div><label>Plate</label><input id="f_plate" /></div>
+      <div><label>GNV category</label><input id="f_category" /></div>
+    </div>
+
+    <div class="section-title">Booking</div>
+    <div class="grid">
+      <div><label>Route</label><input id="f_route" /></div>
+      <div><label>Stage</label><input id="f_stage" /></div>
+      <div><label>Price (EUR)</label><input id="f_price" /></div>
+      <div><label>Paid</label><input id="f_paid" /></div>
+      <div><label>Reference</label><input id="f_ref" /></div>
+      <div><label>Accommodation</label><input id="f_accom" /></div>
+    </div>
+
+    <div class="section-title">Carrier portal credentials</div>
+    <div class="grid">
+      <div><label>Méridionale login</label><input id="f_mer" /></div>
+      <div><label>GNV login</label><input id="f_gnv" /></div>
+      <div><label>GNV login (alt)</label><input id="f_gnv2" /></div>
+      <div><label>MyGNV password</label><input id="f_pasw_mygnv" /></div>
+      <div><label>Email password</label><input id="f_paswa_mail" /></div>
+      <div><label>Password (alt)</label><input id="f_paswa2" /></div>
+    </div>
+
+    <div class="section-title">Documents</div>
+    <div class="grid">
+      <div>
+        <label>Passport photo</label>
+        <div id="passportDocBox" class="doc-box">No file uploaded</div>
+        <input type="file" id="f_passportPhoto" accept="image/*" onchange="uploadDoc('passport', this.files[0])" style="margin-top:6px;" />
+      </div>
+      <div>
+        <label>Car registration photo</label>
+        <div id="registrationDocBox" class="doc-box">No file uploaded</div>
+        <input type="file" id="f_registrationPhoto" accept="image/*" onchange="uploadDoc('registration', this.files[0])" style="margin-top:6px;" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:20px;">
+      <button class="btn-primary" onclick="saveClient()">Save client</button>
+      <button class="btn-danger hidden" id="deleteBtn" onclick="deleteCurrentClient()">Delete</button>
+    </div>
+    <div class="err hidden" id="formError"></div>
+  </div>
+</div>
+
+<script>
+  const CLIENT_FIELDS = [
+    "id","first","last","nat","dob","passport","passportExp",
+    "vehicle","plate","category","phone","email","email2",
+    "route","stage","price","paid","mer","gnv","gnv2",
+    "pasw_mygnv","paswa_mail","paswa2","ref","accom",
+    "passportPhotoUrl","passportPhotoId","registrationPhotoUrl","registrationPhotoId",
+  ];
+
+  let clients = [];
+  let editingId = null;
+  let pendingDocs = {}; // { passport: {url,fileId}, registration: {url,fileId} }
+
+  function $(id){ return document.getElementById(id); }
+
+  async function api(path, opts){
+    const res = await fetch(path, Object.assign({ credentials: "include", headers: { "Content-Type": "application/json" } }, opts));
+    if (res.status === 401){ showLogin(); throw new Error("unauthorized"); }
+    return res;
+  }
+
+  function showLogin(){
+    $("loginScreen").classList.remove("hidden");
+    $("app").classList.add("hidden");
+    $("formScreen").classList.add("hidden");
+  }
+  function showApp(){
+    $("loginScreen").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("formScreen").classList.add("hidden");
+    loadClients();
+  }
+
+  async function doLogin(){
+    const password = $("loginPassword").value;
+    const res = await fetch("/api/login", {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (res.ok){ $("loginError").classList.add("hidden"); showApp(); }
+    else { $("loginError").classList.remove("hidden"); }
+  }
+
+  async function doLogout(){
+    await fetch("/api/logout", { method: "POST", credentials: "include" });
+    showLogin();
+  }
+
+  async function loadClients(){
+    try {
+      const res = await api("/api/clients", { method: "GET" });
+      const data = await res.json();
+      clients = data.clients || [];
+      renderList();
+    } catch(e){ /* unauthorized already handled */ }
+  }
+
+  function renderList(){
+    const q = ($("searchBox").value || "").toLowerCase();
+    const filtered = clients.filter(c => {
+      const hay = [c.first, c.last, c.plate, c.phone, c.passport].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    const body = $("clientTableBody");
+    body.innerHTML = filtered.map(c => `
+      <tr onclick="openForm('${c.id}')">
+        <td>${(c.first||"")} ${(c.last||"")}</td>
+        <td>${c.vehicle||""} <span class="pill">${c.category||""}</span></td>
+        <td>${c.plate||""}</td>
+        <td>${c.route||""}</td>
+        <td>${c.stage||""}</td>
+        <td>${c.phone||""}</td>
+      </tr>
+    `).join("");
+    $("emptyState").classList.toggle("hidden", filtered.length > 0);
+  }
+
+  function openForm(id){
+    editingId = id;
+    pendingDocs = {};
+    const c = id ? clients.find(x => String(x.id) === String(id)) : {};
+    CLIENT_FIELDS.forEach(f => {
+      const el = $("f_" + f);
+      if (el) el.value = (c && c[f]) || "";
+    });
+    $("formTitle").textContent = id ? "Edit client" : "New client";
+    $("deleteBtn").classList.toggle("hidden", !id);
+    renderDocBox("passport", c && c.passportPhotoUrl);
+    renderDocBox("registration", c && c.registrationPhotoUrl);
+    $("formError").classList.add("hidden");
+    $("app").classList.add("hidden");
+    $("formScreen").classList.remove("hidden");
+  }
+
+  function closeForm(){
+    $("formScreen").classList.add("hidden");
+    $("app").classList.remove("hidden");
+  }
+
+  function renderDocBox(kind, url){
+    const box = $(kind + "DocBox");
+    if (url){
+      box.innerHTML = `<a href="${url}" target="_blank" rel="noopener">View uploaded file ↗</a>`;
+      box.classList.add("has-file");
+    } else {
+      box.textContent = "No file uploaded";
+      box.classList.remove("has-file");
+    }
+  }
+
+  function resizeImageFile(file, maxDim){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = () => { img.src = reader.result; };
+      reader.onerror = reject;
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim){
+          const scale = maxDim / Math.max(width, height);
+          width = Math.round(width * scale);
+          height = Math.round(height * scale);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width; canvas.height = height;
+        canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadDoc(kind, file){
+    if (!file) return;
+    const box = $(kind + "DocBox");
+    box.textContent = "Uploading…";
+    try {
+      const dataUrl = await resizeImageFile(file, 1800);
+      const dataBase64 = dataUrl.split(",")[1];
+      const res = await api("/api/upload", {
+        method: "POST",
+        body: JSON.stringify({ filename: `${kind}_${Date.now()}.jpg`, mimeType: "image/jpeg", dataBase64 }),
+      });
+      if (!res.ok) throw new Error("upload failed");
+      const data = await res.json();
+      pendingDocs[kind] = { url: data.url, fileId: data.fileId };
+      renderDocBox(kind, data.url);
+    } catch(e){
+      box.textContent = "Upload failed — try again";
+    }
+  }
+
+  async function saveClient(){
+    const obj = {};
+    CLIENT_FIELDS.forEach(f => {
+      const el = $("f_" + f);
+      if (el) obj[f] = el.value;
+    });
+    if (editingId) obj.id = editingId;
+    if (pendingDocs.passport){ obj.passportPhotoUrl = pendingDocs.passport.url; obj.passportPhotoId = pendingDocs.passport.fileId; }
+    if (pendingDocs.registration){ obj.registrationPhotoUrl = pendingDocs.registration.url; obj.registrationPhotoId = pendingDocs.registration.fileId; }
+
+    try {
+      const res = await api("/api/clients", { method: "POST", body: JSON.stringify(obj) });
+      if (!res.ok) throw new Error("save failed");
+      closeForm();
+      loadClients();
+    } catch(e){
+      $("formError").textContent = "Could not save — check your connection and try again.";
+      $("formError").classList.remove("hidden");
+    }
+  }
+
+  async function deleteCurrentClient(){
+    if (!editingId) return;
+    if (!confirm("Delete this client? This cannot be undone.")) return;
+    await api("/api/clients?id=" + encodeURIComponent(editingId), { method: "DELETE" });
+    closeForm();
+    loadClients();
+  }
+
+  // Probe whether we already have a valid session (cookie) on load.
+  (async function init(){
+    try {
+      const res = await fetch("/api/clients", { credentials: "include" });
+      if (res.ok) showApp(); else showLogin();
+    } catch(e){ showLogin(); }
+  })();
+</script>
+</body>
+</html>
